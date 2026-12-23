@@ -1428,7 +1428,7 @@ function fighter(frame = 'idle1', race = {}) {
     p.rect(sx, by - 7, 1, 11, 'steel_light'); p.rect(sx + 1, by - 7, 1, 11, 'steel'); p.rect(sx + 2, by - 6, 1, 10, 'steel_dark'); p.px(sx, by - 8, 'white'); p.px(sx + 1, by - 8, 'steel_light');
     p.rect(sx - 2, by + 4, 7, 1, 'gold'); p.px(sx - 2, by + 4, 'gold_light'); p.rect(sx, by + 5, 2, 2, 'leather'); p.rect(sx, by + 7, 2, 1, 'gold');
   }
-  return finish2(p, { ground: [16 + L, 30.5, 9, 1.2] });
+  return finish2(race.female ? feminize(p, 'fighter', { frame, race, cx, hy, by, d }) : p, { ground: [16 + L, 30.5, 9, 1.2] });
 }
 
 // Wizard: blue robe, pointed hat, glowing staff, 32x32. frame = 'idle1' | 'idle2' | 'attack' | 'hurt'
@@ -1507,10 +1507,42 @@ function wizard(frame = 'idle1', race = {}) {
   p.tri(cx + 1, hy - 10, cx + 5, hy - 8, cx + 3, hy - 6, 'arcane'); p.px(cx + 5, hy - 8, 'arcane_light');
   p.rect(cx - 5, hy - 5, 11, 1, 'gold'); p.px(cx - 5, hy - 5, 'gold_light'); p.px(cx, hy - 7, 'gold_light'); p.px(cx - 1, hy - 6, 'gold');
   if (race.horns) { p.line(cx - 6, hy - 3, cx - 8, hy - 6, 'bone'); p.line(cx + 6, hy - 3, cx + 8, hy - 6, 'bone'); p.px(cx - 8, hy - 7, 'white'); p.px(cx + 8, hy - 7, 'white'); }
-  return finish2(p, { ground: [16 + L, 30.5, 9, 1.2] });
+  return finish2(race.female ? feminize(p, 'wizard', { frame, race, cx, hy, by, d }) : p, { ground: [16 + L, 30.5, 9, 1.2] });
 }
 
 // Which sprite each class uses. Add new classes here.
+
+// Female look for every class: long or braided hair behind the body, a hair ribbon, and a skirt or waist sash.
+// Called just before the sprite is outlined, so it only adds to the finished drawing.
+const FEM_STYLE = {
+  fighter:   { hair: ['wood', 'ember', 'gold'], hairStyle: 'long', skirt: ['blood', 'blood_dark', 'gold'], bow: 'gold_light' },
+  wizard:    { hair: ['tan', 'bone', 'white'], hairStyle: 'long', sash: 'arcane', bow: 'arcane_light' },
+  rogue:     { hair: ['ink', 'umber', 'wood'], hairStyle: 'pony', skirt: ['moss', 'poison_dark', 'tan'], bow: 'blood_light' },
+  cleric:    { hair: ['gold_dark', 'gold', 'gold_light'], hairStyle: 'long', sash: 'gold', bow: 'white' },
+  barbarian: { hair: ['blood_dark', 'blood', 'blood_light'], hairStyle: 'braid', skirt: ['fur', 'umber', 'tan'], bow: 'bone' },
+};
+
+function feminize(p, cls, { frame, race, cx, hy, by, d }) {
+  const st = FEM_STYLE[cls]; if (!st) return p;
+  // hair is drawn on a scratch layer and only fills empty pixels, so it sits behind the body
+  const h = new Pix(p.w, p.h);
+  if (st.hairStyle === 'long') { h.se(cx - 3, hy + 3, 5, 6, st.hair); h.sr(cx - 9, hy + 2, 6, by + 9 - hy - 2, st.hair); }
+  else if (st.hairStyle === 'pony') { h.se(cx - 4, hy + 1, 4, 5, st.hair); h.sr(cx - 9, hy + 3, 3, 10, st.hair); h.px(cx - 9, hy + 13, st.hair[1]); }
+  else { h.se(cx - 4, hy + 2, 4, 5, st.hair); h.sr(cx - 8, hy + 3, 3, 12, st.hair); h.sr(cx - 6, hy + 5, 2, 10, st.hair); for (let y = hy + 4; y < hy + 15; y += 2) h.px(cx - 7, y, st.hair[0]); }
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (h.d[y][x] && p.d[y][x] === null) p.d[y][x] = h.d[y][x];
+  p.px(cx - 5, hy + 1, st.bow); p.px(cx - 5, hy, st.bow);
+  if (st.skirt) {   // short flared skirt over the tops of the legs
+    const [c1, c2, trim] = st.skirt, top = by + 8, bot = Math.min(by + 12, 25);
+    for (let y = top; y <= bot; y++) {
+      const half = 5 + Math.floor((y - top) / 2);
+      for (let x = cx - half; x < cx + half; x++) p.px(x, y, ((x + y) % 3 === 0) ? c2 : c1);
+    }
+    for (let x = cx - 6; x < cx + 6; x++) if ((x + cx) % 2 === 0) p.px(x, bot, trim);
+  }
+  if (st.sash) { p.rect(cx - 5, by + 7, 10, 2, st.sash); p.px(cx - 5, by + 7, 'white'); p.px(cx + 4, by + 9, st.sash); p.px(cx + 5, by + 10, st.sash); }
+  return p;
+}
+
 
 // Rogue: green hooded cloak, leather vest, face mask and daggers, 32x32.
 // Idle: a dagger held low at the hip. Attack: lunge with the arm and dagger stretched straight at the enemy.
@@ -1575,7 +1607,7 @@ function rogue(frame = 'idle1', race = {}) {
   p.se(cx - 0.5, hy - 4, 5.6, 3.2, 'moss'); p.rect(cx - 4, hy - 1, 9, 1, 'poison_dark'); p.rect(cx - 2, hy - 7, 4, 1, 'poison');
   p.rect(cx - 5, hy - 2, 1, 6, 'poison_dark'); p.rect(cx + 4, hy - 2, 1, 4, 'poison_dark');
   if (race.horns) { p.line(cx - 4, hy - 5, cx - 6, hy - 8, 'bone'); p.line(cx + 3, hy - 5, cx + 5, hy - 8, 'bone'); p.px(cx - 6, hy - 9, 'white'); p.px(cx + 5, hy - 9, 'white'); }
-  return finish2(p, { ground: [16 + L, 30.5, 9, 1.2] });
+  return finish2(race.female ? feminize(p, 'rogue', { frame, race, cx, hy, by, d }) : p, { ground: [16 + L, 30.5, 9, 1.2] });
 }
 
 // Cleric: white and gold vestments over mail, steel coif with a gold circlet, round shield with a sun, mace, 32x32.
@@ -1641,7 +1673,7 @@ function cleric(frame = 'idle1', race = {}) {
   if (race.tusks) { p.px(cx - 1, hy + 4, 'white'); p.px(cx + 1, hy + 4, 'white'); }
   p.rect(cx - 4, hy - 2, 9, 1, 'gold'); p.rect(cx - 4, hy - 2, 9, 1, 'gold'); p.px(cx - 4, hy - 2, 'gold_light'); p.px(cx, hy - 3, 'gold_light'); p.px(cx, hy - 2, 'white');
   if (race.horns) { p.line(cx - 5, hy - 3, cx - 7, hy - 7, 'bone'); p.line(cx + 5, hy - 3, cx + 7, hy - 7, 'bone'); p.px(cx - 7, hy - 8, 'white'); p.px(cx + 7, hy - 8, 'white'); }
-  return finish2(p, { ground: [16 + L, 30.5, 9, 1.2] });
+  return finish2(race.female ? feminize(p, 'cleric', { frame, race, cx, hy, by, d }) : p, { ground: [16 + L, 30.5, 9, 1.2] });
 }
 
 // Barbarian: bare arms, fur mantle, horned helm, leather kilt, huge greataxe, 32x32.
@@ -1709,7 +1741,7 @@ function barbarian(frame = 'idle1', race = {}) {
   p.se(cx, hy - 3.5, 5.2, 3, 'steel'); p.rect(cx - 5, hy - 2, 11, 1, 'steel_dark'); p.rect(cx, hy - 2, 1, 2, 'steel_dark'); p.px(cx - 2, hy - 5, 'white');
   p.tri(cx - 5, hy - 3, cx - 8, hy - 8, cx - 3, hy - 5, 'bone'); p.tri(cx + 5, hy - 3, cx + 8, hy - 8, cx + 3, hy - 5, 'bone'); p.px(cx - 8, hy - 8, 'white'); p.px(cx + 8, hy - 8, 'white');
   if (race.horns) { p.px(cx - 6, hy - 4, 'bone'); p.px(cx + 6, hy - 4, 'bone'); }
-  return finish2(p, { ground: [16 + L, 30.5, 10, 1.2] });
+  return finish2(race.female ? feminize(p, 'barbarian', { frame, race, cx, hy, by, d }) : p, { ground: [16 + L, 30.5, 10, 1.2] });
 }
 
 const CLASS_SPRITES = { fighter, wizard, rogue, cleric, barbarian };
@@ -3563,7 +3595,7 @@ class SummaryScene extends UIScene {
 class CreateScene extends UIScene {
   constructor(g) {
     super(g); const d = g.data;
-    this.classId = Object.keys(d.classes)[0]; this.raceId = 'human'; this.bgId = 'soldier'; this.seed = Math.floor(Math.random() * 1e9); this.asc = 0;
+    this.female = false; this.classId = Object.keys(d.classes)[0]; this.raceId = 'human'; this.bgId = 'soldier'; this.seed = Math.floor(Math.random() * 1e9); this.asc = 0;
     this.assignHint(); this.build();
   }
   assignHint() {
@@ -3591,11 +3623,13 @@ class CreateScene extends UIScene {
     Object.entries(d.races).forEach(([id, r]) => { const ok = this.unlocked('race', id, r); this.btn(20, y, 190, 24, r.name.toUpperCase() + (ok ? '' : ' (LOCKED)'), () => { this.raceId = id; this.build(); }, { color: this.raceId === id ? 'gold' : 'umber', enabled: ok, selected: this.raceId === id }); y += 28; });
     y = 66;
     Object.entries(d.backgrounds).forEach(([id, b]) => { const ok = this.unlocked('background', id, b); this.btn(226, y, 200, 28, b.name.toUpperCase() + (ok ? '' : ' (LOCKED)'), () => { this.bgId = id; this.build(); }, { color: this.bgId === id ? 'gold' : 'umber', enabled: ok, selected: this.bgId === id }); y += 32; });
+    this.btn(700, 456, 112, 26, 'MALE', () => { this.female = false; this.build(); }, { color: !this.female ? 'gold' : 'umber', selected: !this.female });
+    this.btn(820, 456, 112, 26, 'FEMALE', () => { this.female = true; this.build(); }, { color: this.female ? 'gold' : 'umber', selected: this.female });
     STATS.forEach((s, i) => { this.btn(554, 93 + i * 42, 26, 30, '<', () => { this.cycle(s, 1); this.build(); }, { color: 'steel' }); this.btn(620, 93 + i * 42, 26, 30, '>', () => { this.cycle(s, -1); this.build(); }, { color: 'steel' }); });
     this.btn(450, 392, 120, 28, 'NEW SEED', () => { this.seed = Math.floor(Math.random() * 1e9); this.build(); }, { color: 'steel' });
     this.btn(450, 428, 40, 28, '-', () => { this.asc = Math.max(0, this.asc - 1); this.build(); }, { color: 'steel' });
     this.btn(580, 428, 40, 28, '+', () => { this.asc = Math.min(g.meta.ascensionUnlocked || 0, this.asc + 1); this.build(); }, { color: 'steel' });
-    this.btn(450, 472, 214, 46, 'BEGIN ADVENTURE', () => g.newRun({ classId: this.classId, raceId: this.raceId, bgId: this.bgId, scores: { ...this.scores }, seed: this.seed, ascension: this.asc }), { color: 'blood', scale: 1, enabled: this.unlocked('class', this.classId, d.classes[this.classId]) });
+    this.btn(450, 472, 214, 46, 'BEGIN ADVENTURE', () => g.newRun({ classId: this.classId, raceId: this.raceId, bgId: this.bgId, scores: { ...this.scores }, seed: this.seed, ascension: this.asc, female: this.female }), { color: 'blood', scale: 1, enabled: this.unlocked('class', this.classId, d.classes[this.classId]) });
   }
   draw(ctx) {
     const g = this.g, d = g.data, cls = d.classes[this.classId], race = d.races[this.raceId], bg = d.backgrounds[this.bgId];
@@ -3624,7 +3658,7 @@ class CreateScene extends UIScene {
     const al = (d.meta.ascension || []).find(a => a.level === this.asc); uiText(ctx, this.asc ? al.text : 'NORMAL DIFFICULTY', 450, 462, { color: 'tan', shadow: null });
     // preview
     panel(ctx, 686, 52, 260, 466, 'YOUR HERO');
-    const spr = classSprite(this.classId, 'idle1', RACE_SPRITES[this.raceId] || {}); draw(ctx, spr, 716 + (Math.round(Math.sin(this.t * 2)) ? 0 : 0), 90, 6);
+    const spr = classSprite(this.classId, 'idle1', { ...(RACE_SPRITES[this.raceId] || {}), female: this.female }); draw(ctx, spr, 716 + (Math.round(Math.sin(this.t * 2)) ? 0 : 0), 90, 6);
     const con = this.scores.CON + ((race.bonus || {}).CON || 0), hp = cls.hitDie + mod(con) + (race.hpBonus || 0);
     uiText(ctx, 'HP ' + hp + '   GOLD ' + (bg.gold || 0), 816, 290, { align: 'center', color: 'white' });
     uiText(ctx, 'STARTING DECK (' + cls.startingDeck.length + ')', 700, 312, { color: 'gold_light' });
@@ -3669,7 +3703,14 @@ class TitleScene extends UIScene {
 }
 
 class HallScene extends UIScene {
-  constructor(g) { super(g); this.btn(40, 484, 160, 40, 'BACK', () => g.toTitle(), { color: 'steel', scale: 1 }); }
+  constructor(g) {
+    super(g); this.scroll = 0;
+    this.btn(40, 484, 160, 40, 'BACK', () => g.toTitle(), { color: 'steel', scale: 1 });
+    this.btn(892, 250, 36, 20, 'UP', () => this.scrollBy(-44), { color: 'steel' });
+    this.btn(892, 446, 36, 20, 'DN', () => this.scrollBy(44), { color: 'steel' });
+  }
+  scrollBy(dy) { const n = (this.g.data.meta.unlocks || []).length; this.scroll = Math.max(0, Math.min(Math.max(0, (n - 1) * 22 - 160), this.scroll + dy)); }
+  onWheel(dy) { this.scrollBy(dy); }
   draw(ctx) {
     const g = this.g, m = g.meta, d = g.data, st = m.stats || { runs: 0, wins: 0, bossKills: 0, eliteKills: 0, maxLevel: 1 };
     g.drawBg(ctx, 'crypt', 0.7, -120);
@@ -3680,7 +3721,11 @@ class HallScene extends UIScene {
     panel(ctx, 490, 80, 440, 150, 'LIFETIME');
     [['RUNS', st.runs], ['WINS', st.wins], ['BOSSES SLAIN', st.bossKills], ['ELITES SLAIN', st.eliteKills], ['HIGHEST LEVEL', st.maxLevel], ['ASCENSION UNLOCKED', m.ascensionUnlocked || 0]].forEach(([k, v], i) => { uiText(ctx, k, 506 + Math.floor(i / 3) * 210, 116 + (i % 3) * 28, { color: 'tan', shadow: null }); uiText(ctx, String(v), 506 + Math.floor(i / 3) * 210, 128 + (i % 3) * 28, { scale: 2, color: 'white' }); });
     panel(ctx, 490, 246, 440, 224, 'UNLOCKS');
-    (d.meta.unlocks || []).forEach((u, i) => { const on = isUnlocked(m, u.type, u.id, false); uiText(ctx, (on ? '[X] ' : '[ ] ') + u.type.toUpperCase() + ': ' + u.name.toUpperCase(), 504, 280 + i * 22, { color: on ? 'poison_light' : 'steel', shadow: null }); uiText(ctx, u.text, 528, 291 + i * 22, { color: on ? 'tan' : 'steel_dark', shadow: null }); });
+    const list = d.meta.unlocks || [], viewTop = 272, viewH = 190, maxScroll = Math.max(0, (list.length - 1) * 22 - 160);
+    ctx.save(); ctx.beginPath(); ctx.rect(496, viewTop, 392, viewH); ctx.clip();   // anything outside the box is hidden
+    list.forEach((u, i) => { const on = isUnlocked(m, u.type, u.id, false), y = 280 + i * 22 - this.scroll; uiText(ctx, (on ? '[X] ' : '[ ] ') + u.type.toUpperCase() + ': ' + u.name.toUpperCase(), 504, y, { color: on ? 'poison_light' : 'steel', shadow: null }); uiText(ctx, u.text, 528, y + 11, { color: on ? 'tan' : 'steel_dark', shadow: null }); });
+    ctx.restore();
+    if (maxScroll > 0) { const th = Math.max(18, viewH * viewH / (maxScroll + viewH)), ty = viewTop + (viewH - th) * (this.scroll / maxScroll); ctx.fillStyle = PAL.steel_dark; ctx.fillRect(918, viewTop, 4, viewH); ctx.fillStyle = PAL.gold; ctx.fillRect(918, ty, 4, th); }
     this.drawWidgets(ctx);
   }
 }
@@ -3762,7 +3807,7 @@ class Game {
   cardCv(inst) { return this.frames[inst] || (this.frames[inst] = bake(cardFrame(resolveCard(this.db, inst)))); }
   bg(name) { return this.bgs[name] || (this.bgs[name] = new Background(name, 7)); }
   drawBg(ctx, name, dim = 0.45, yShift = -120) { const b = this.bg(name); b.update(this.dt); b.draw(ctx, 0, yShift, 3); if (dim) { ctx.fillStyle = 'rgba(18,13,12,' + dim + ')'; ctx.fillRect(0, 0, 960, 540); } }
-  raceSprite() { return RACE_SPRITES[this.run ? this.run.raceId : 'human'] || {}; }
+  raceSprite() { const s = RACE_SPRITES[this.run ? this.run.raceId : 'human'] || {}; return this.run && this.run.female ? { ...s, female: true } : s; }
   setScene(s) { this.scene = s; this.overlays = []; }
   openOverlay(o) { this.overlays.push(o); }
   closeOverlay() { this.overlays.pop(); }
@@ -3784,11 +3829,11 @@ class Game {
   // ---------- run lifecycle ----------
   hasSave() { return hasRun(); }
   toTitle() { this.run = null; this.setScene(new TitleScene(this)); }
-  newRun({ classId, raceId, bgId, scores, seed, ascension = 0 }) {
+  newRun({ classId, raceId, bgId, scores, seed, ascension = 0, female = false }) {
     this.seed = seed; this.rng = new RNG(seed); this.ascension = ascension;
     this.run = createRun({ seed, classId, raceId, bgId, scores }, this.data);
     const starting = this.run.relics.slice(); this.run.relics = []; starting.forEach(id => addRelic(this.run, this.data, id));
-    Object.assign(this.run, { potionSlots: 3, removals: 0, path: [], counters: { fights: 0, eliteKills: 0, bossKills: 0 } });
+    Object.assign(this.run, { female: !!female, potionSlots: 3, removals: 0, path: [], counters: { fights: 0, eliteKills: 0, bossKills: 0 } });
     this.act = 1; this.seen = []; this.map = generateMap(this.rng, 1); this.nodeId = null; this.pending = null; this.pendingReward = null;
     this.toMap();
   }
