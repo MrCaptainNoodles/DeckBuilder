@@ -2884,6 +2884,39 @@ function drawRich(ctx, line, x, y, { color = 'bone', boldColor = 'white', scale 
   });
 }
 
+// Pixel icons for status effects (12x12, drawn at 2x on the 24px status tiles). Baked once and cached.
+
+
+const STATUS_ART = {
+  poisoned(p) { p.tri(5.5, 1, 2, 6, 9.5, 6, 'poison'); p.se(5.5, 7, 3.6, 3, ['poison_dark', 'poison', 'poison_light']); p.px(4, 6, 'white'); p.px(4, 7, 'poison_light'); p.px(9, 2, 'poison_light'); p.px(2, 3, 'poison'); p.px(9, 9, 'poison_light'); },
+  burning(p) { p.tri(6, 0, 2, 8, 10, 8, 'blood'); p.se(6, 8, 3.8, 3, ['blood_dark', 'blood', 'ember']); p.tri(6, 3, 4, 8, 8, 8, 'ember'); p.tri(6, 5, 5, 9, 7, 9, 'gold_light'); p.px(6, 8, 'white'); p.px(9, 2, 'ember'); },
+  stunned(p) { for (const [x, y] of [[3, 3], [8, 4], [5, 8]]) { p.px(x, y, 'white'); p.px(x - 1, y, 'gold_light'); p.px(x + 1, y, 'gold_light'); p.px(x, y - 1, 'gold_light'); p.px(x, y + 1, 'gold_light'); } p.px(9, 9, 'gold'); p.px(1, 7, 'gold'); p.px(7, 1, 'gold'); },
+  frightened(p) { p.se(6, 5.5, 4, 4.4, ['steel', 'bone', 'white']); p.rect(3, 8, 6, 2, 'bone'); p.rect(4, 4, 1, 2, 'ink'); p.rect(7, 4, 1, 2, 'ink'); p.rect(5, 8, 2, 2, 'ink'); p.px(10, 2, 'arcane_light'); p.px(10, 3, 'arcane'); p.px(1, 4, 'arcane_light'); },
+  prone(p) { p.se(3, 6, 1.8, 1.8, 'skin'); p.rect(4, 5, 5, 3, 'steel'); p.rect(4, 5, 5, 1, 'steel_light'); p.rect(9, 6, 2, 2, 'steel_dark'); p.rect(1, 9, 10, 1, 'wood'); p.px(7, 2, 'blood_light'); p.px(7, 3, 'blood_light'); p.px(6, 3, 'blood_light'); p.px(8, 3, 'blood_light'); p.px(7, 4, 'blood_light'); },
+  blessed(p) { p.ellipse(6, 2, 3.4, 1.2, 'gold_light'); p.rect(6, 4, 1, 7, 'gold'); p.rect(3, 6, 7, 1, 'gold'); p.px(6, 4, 'white'); p.px(6, 6, 'white'); p.px(2, 9, 'gold_light'); p.px(10, 9, 'gold_light'); },
+  bane(p) { p.rect(5, 0, 2, 7, 'steel_light'); p.tri(5, 7, 8, 7, 6.5, 11, 'steel'); p.rect(3, 1, 6, 1, 'blood_dark'); p.line(2, 3, 9, 10, 'blood_light'); p.line(9, 3, 2, 10, 'blood'); },
+  restrained(p) { p.se(3.5, 5.5, 2.8, 2.8, ['steel_dark', 'steel', 'steel_light']); p.se(8.5, 5.5, 2.8, 2.8, ['steel_dark', 'steel', 'steel_light']); p.se(3.5, 5.5, 1.2, 1.2, ['ink', 'ink', 'ink']); p.se(8.5, 5.5, 1.2, 1.2, ['ink', 'ink', 'ink']); p.rect(6, 5, 1, 1, 'steel_light'); p.px(5, 8, 'steel'); p.px(7, 8, 'steel'); p.rect(6, 9, 1, 1, 'steel'); },
+  charmed(p) { p.se(3.8, 4, 2.8, 2.6, ['blood', 'blood_light', 'blood_light']); p.se(8.2, 4, 2.8, 2.6, ['blood', 'blood_light', 'blood_light']); p.tri(1, 5, 11, 5, 6, 11, 'blood_light'); p.tri(6, 5, 11, 5, 6, 11, 'blood'); p.px(3, 3, 'white'); p.px(4, 3, 'white'); },
+  concentrating(p) { p.se(6, 6, 5.2, 3.2, ['bone', 'white', 'white']); p.se(6, 6, 2.4, 2.4, ['arcane_dark', 'arcane', 'arcane_light']); p.px(6, 6, 'ink'); p.px(5, 5, 'white'); p.line(2, 1, 4, 2, 'arcane_light'); p.line(10, 1, 8, 2, 'arcane_light'); p.px(6, 1, 'arcane_light'); },
+  advantage(p) { p.tri(6, 0, 1, 6, 11, 6, 'poison_light'); p.rect(4, 6, 4, 5, 'poison'); p.rect(4, 6, 1, 5, 'poison_light'); p.px(6, 2, 'white'); p.px(5, 3, 'white'); },
+  disadvantage(p) { p.tri(6, 11, 1, 5, 11, 5, 'blood_light'); p.rect(4, 0, 4, 5, 'blood'); p.rect(4, 0, 1, 5, 'blood_light'); p.px(6, 9, 'blood_dark'); p.px(6, 8, 'ink'); },
+  raging(p) { p.se(6, 6.2, 4.6, 4.4, ['blood_dark', 'blood', 'blood_light']); p.line(2, 3, 5, 5, 'ink'); p.line(10, 3, 7, 5, 'ink'); p.px(4, 6, 'white'); p.px(8, 6, 'white'); p.rect(4, 9, 4, 1, 'ink'); p.px(5, 8, 'white'); p.px(7, 8, 'white'); p.px(2, 1, 'ember'); p.px(10, 1, 'ember'); p.px(6, 0, 'ember'); },
+  reckless(p) { p.sr(2, 1, 8, 7, ['steel_dark', 'steel', 'steel_light']); p.tri(2, 8, 10, 8, 6, 12, 'steel'); p.line(6, 1, 5, 4, 'ink'); p.line(5, 4, 7, 7, 'ink'); p.line(7, 7, 6, 10, 'ink'); p.px(9, 2, 'ember'); p.px(10, 3, 'gold_light'); p.px(1, 9, 'ember'); },
+};
+
+const statusCache = new Map();
+// Baked status icon (canvas), k = pixel scale. Unknown statuses get the bane icon.
+function statusIcon(id, k = 2) {
+  const key = id + '|' + k;
+  if (!statusCache.has(key)) {
+    const p = new Pix(12, 12); (STATUS_ART[id] || STATUS_ART.bane)(p); outline(p);
+    const cv = bake(p), o = document.createElement('canvas'); o.width = cv.width * k; o.height = cv.height * k;
+    const g = o.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(cv, 0, 0, o.width, o.height); statusCache.set(key, o);
+  }
+  return statusCache.get(key);
+}
+const STATUS_ICON_IDS = Object.keys(STATUS_ART);
+
 
 
 
@@ -2999,11 +3032,12 @@ class UIScene {
 
 
 
+
 const SW = 960, SH = 540, S = 2, GROUND = 254;   // scene drawn at 2x so the whole background is visible
 const CARD_S = 2, CW = 80 * CARD_S, CH = 112 * CARD_S;
 const INTENT_ICON = { attack: ['sword', 'attack'], defend: ['shield', 'skill'], buff: ['star', 'power'], debuff: ['skull', 'spell'] };
 const REASONS = { energy: 'NOT ENOUGH ENERGY', slots: 'NO SPELL SLOTS', used: 'ALREADY USED', target: 'NEEDS A TARGET', over: '' };
-const STATUS_BUFFS = new Set(['blessed', 'advantage', 'concentrating']);
+const STATUS_BUFFS = new Set(['blessed', 'advantage', 'concentrating', 'raging', 'reckless']);
 const potionColors = { healing_potion: ['blood_dark', 'blood', 'blood_light'], fire_flask: ['blood', 'ember', 'gold_light'], acid_flask: ['poison_dark', 'poison', 'poison_light'] };
 
 const iconCache = {};
@@ -3262,8 +3296,8 @@ class CombatScene {
       const buff = STATUS_BUFFS.has(t.id);
       ctx.fillStyle = PAL.ink; ctx.fillRect(t.x - 1, t.y - 1, t.w + 2, t.h + 2); ctx.fillStyle = buff ? PAL.arcane_dark : PAL.blood_dark; ctx.fillRect(t.x, t.y, t.w, t.h);
       ctx.fillStyle = buff ? PAL.arcane : PAL.blood; ctx.fillRect(t.x, t.y, t.w, 3);
-      uiText(ctx, STATUS_ABBR[t.id] || t.id.slice(0, 2), t.x + t.w / 2, t.y + 5, { align: 'center', shadow: null });
-      if (!['concentrating', 'advantage', 'disadvantage'].includes(t.id)) uiText(ctx, t.stacks, t.x + t.w - 1, t.y + t.h - 8, { align: 'right', color: 'gold_light' });
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(statusIcon(t.id, 2), t.x, t.y);
+      if (!['concentrating', 'advantage', 'disadvantage', 'raging', 'reckless'].includes(t.id)) uiText(ctx, t.stacks, t.x + t.w, t.y + t.h - 7, { align: 'right', color: 'white', shadow: 'ink' });
       if (this.inside(t, this.mouse.x, this.mouse.y)) { const d = this.data.statuses && this.data.statuses[t.id]; this.tip = [{ text: (d ? d.name : t.id).toUpperCase() + ' ' + t.stacks, color: 'gold_light' }, { text: d ? d.text : '', color: 'bone' }]; }
     }
   }
