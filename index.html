@@ -4,11 +4,13 @@
 <meta name="theme-color" content="#120d0c">
 <title>Dungeon Deck</title>
 <style>
-body{background:#120d0c;color:#e8dcc0;font:14px monospace;margin:0;padding:10px}
+html,body{height:100%;overflow:hidden}
+body{background:#120d0c;color:#e8dcc0;font:14px monospace;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #chooser{max-width:720px;margin:40px auto;line-height:1.6}
 h1{color:#e2b53a;font-size:34px;margin:0 0 6px}
 button{background:#b0272d;color:#fff;border:2px solid #120d0c;padding:6px 14px;cursor:pointer;font:13px monospace}
-canvas{display:none;margin:0 auto;width:min(100vw - 20px, 1280px);image-rendering:pixelated;background:#000;outline:none}
+canvas{display:none;width:min(100vw, calc(100vh * 16 / 9));height:auto;image-rendering:pixelated;background:#000;outline:none}
+@supports (height:100dvh){canvas{width:min(100vw, calc(100dvh * 16 / 9))}}
 </style>
 <body>
 <div id="chooser">
@@ -2633,13 +2635,28 @@ const STATUS_ABBR = { poisoned: 'PO', burning: 'BU', stunned: 'ST', frightened: 
 // Draws a tooltip box near (x, y), kept inside the screen. lines = [{ text, color }]
 function drawTooltip(ctx, lines, x, y, W = 960, H = 540, maxW = 260) {
   if (!lines || !lines.length) return;
-  const wrapped = [];
-  for (const l of lines) for (const t of wrapText(l.text, maxW, 1)) wrapped.push({ text: t, color: l.color || 'white' });
-  const w = Math.max(...wrapped.map(l => textW(l.text, 1))) + 16, h = wrapped.length * 10 + 12;
+  const { wrapped, w, h } = layoutTip(lines, maxW);
   let bx = x + 18, by = y + 18;
   if (bx + w > W - 4) bx = x - w - 12;
   if (by + h > H - 4) by = H - h - 4;
-  bx = Math.max(4, bx); by = Math.max(4, by);
+  paintTip(ctx, wrapped, Math.max(4, bx), Math.max(4, by), w, h);
+}
+
+// Tooltip placed next to a card (above it if there is room, else beside it) so it never covers the card itself.
+function drawTooltipNear(ctx, lines, r, W = 960, H = 540, maxW = 240) {
+  if (!lines || !lines.length) return;
+  const { wrapped, w, h } = layoutTip(lines, maxW);
+  let bx = r.x + r.w / 2 - w / 2, by = r.y - h - 8;
+  if (by < 4) { by = Math.max(4, Math.min(H - h - 4, r.y)); bx = r.x + r.w + 8; if (bx + w > W - 4) bx = r.x - w - 8; }
+  paintTip(ctx, wrapped, Math.max(4, Math.min(W - w - 4, bx)), Math.max(4, by), w, h);
+}
+
+function layoutTip(lines, maxW) {
+  const wrapped = [];
+  for (const l of lines) for (const t of wrapText(l.text, maxW, 1)) wrapped.push({ text: t, color: l.color || 'white' });
+  return { wrapped, w: Math.max(...wrapped.map(l => textW(l.text, 1))) + 16, h: wrapped.length * 10 + 12 };
+}
+function paintTip(ctx, wrapped, bx, by, w, h) {
   ctx.fillStyle = PAL.ink; ctx.fillRect(bx - 2, by - 2, w + 4, h + 4);
   ctx.fillStyle = PAL.gold_dark; ctx.fillRect(bx - 1, by - 1, w + 2, h + 2);
   ctx.fillStyle = PAL.soot; ctx.fillRect(bx, by, w, h);
@@ -2663,14 +2680,12 @@ const TERMS = {
   Disadvantage: 'Disadvantage: your next attack rolls two d20 and keeps the lower.',
   Reckless: 'Reckless: your melee attacks have Advantage this turn, but enemies deal 50% more damage until your next turn.',
   Raging: 'Raging: you take half damage and deal bonus melee damage. It ends at the end of your turn if you did not attack or get hurt.',
-  Block: 'Block: absorbs damage until the start of your next turn.',
+  Block: '',   // bold, but needs no explanation
   Exhaust: 'Exhaust: removed from your deck until the combat ends.',
   Retain: 'Retain: stays in your hand at the end of your turn.',
   Concentration: 'Concentration: lasts until you cast another one or fail a CON save after taking damage.',
   OncePerCombat: 'Once per combat: can only be played one time each fight.',
   Sneak: 'Sneak: once per turn, deals bonus damage if you have Advantage or the enemy is Prone, Restrained or Stunned.',
-  Melee: 'Melee: a close attack. Prone enemies take 50% more from it.',
-  Ranged: 'Ranged: an attack from a distance.',
   Fire: 'Fire: burns enemies and stops Troll regeneration.',
   Maneuver: 'Maneuver: a Battle Master technique.',
 };
@@ -2688,7 +2703,7 @@ function termsIn(text) {
 function cardTips(card) {
   const keys = termsIn(card.text);
   for (const k of card.keywords || []) if (TERMS[k] && !keys.includes(k)) keys.push(k);
-  return keys.map(k => TERMS[k]);
+  return keys.map(k => TERMS[k]).filter(Boolean);
 }
 // Draws one line of card text with the terms in bold white.
 function drawRich(ctx, line, x, y, { color = 'bone', boldColor = 'white', scale = 1 } = {}) {
@@ -2785,11 +2800,13 @@ class UIScene {
     }
     for (const b of this.buttons) drawButton(ctx, b, inside(b, x, y));
     const hoverCard = this.cards.find(c => inside(c, x, y));
+    let tipRect = hoverCard;
     if (hoverCard && hoverCard.s < 3 && hoverCard.zoom !== false) {
       const z = 3, zx = Math.max(4, Math.min(W - 80 * z - 4, hoverCard.x + hoverCard.w / 2 - 40 * z)), zy = Math.max(4, Math.min(H - 112 * z - 4, hoverCard.y + hoverCard.h / 2 - 56 * z));
       drawCardFace(ctx, this.g, hoverCard.inst, zx, zy, z, { glow: true });
+      tipRect = { x: zx, y: zy, w: 80 * z, h: 112 * z };
     }
-    if (hoverCard) { const tl = cardTips(resolveCard(this.g.db, hoverCard.inst)).map(t => ({ text: t, color: 'bone' })); if (tl.length) drawTooltip(ctx, tl, x, y); }
+    if (hoverCard) { const tl = cardTips(resolveCard(this.g.db, hoverCard.inst)).map(t => ({ text: t, color: 'bone' })); if (tl.length) drawTooltipNear(ctx, tl, tipRect); }
   }
   priceTag(ctx, cx, y, price, sold) {
     const t = sold ? 'SOLD' : String(price), w = textW(t, 2) + 16;
@@ -3204,7 +3221,7 @@ class CombatScene {
       this.drawCard(ctx, inst, z.x, z.y, z.s, { dim: true, glow: this.hover === this.selected });
       const card = resolveCard(this.db, inst), tl = [];
       for (const t of cardTips(card)) tl.push({ text: t, color: 'bone' });
-      if (tl.length) { z.tipy = z.y; this.cardTip = tl; drawTooltip(ctx, tl, z.x + z.w - 150, z.y + 10); }
+      if (tl.length) { z.tipy = z.y; this.cardTip = tl; drawTooltipNear(ctx, tl, z); }
     }
     if (dragIdx >= 0) {
       const inst = c.deck.hand[dragIdx]; this.drawCard(ctx, inst, mx - CW / 2, my - CH / 3, CARD_S, { glow: true });
